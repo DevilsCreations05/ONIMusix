@@ -1,0 +1,306 @@
+/* ==========================================================================
+   Theme: Sakura sketch (washi paper, ink lines, vermilion brush)
+   Everything is scoped to html[data-theme="washi"]; the default dark theme
+   is untouched. Art, frames and icons are cut from the theme's design.
+   ========================================================================== */
+@font-face { font-family: 'Caveat Brush'; font-style: normal; font-weight: 400; font-display: swap; src: url('/app/fonts/CaveatBrush-400.woff2') format('woff2'); }
+@font-face { font-family: 'Kalam'; font-style: normal; font-weight: 400; font-display: swap; src: url('/app/fonts/Kalam-400.woff2') format('woff2'); }
+@font-face { font-family: 'Kalam'; font-style: normal; font-weight: 700; font-display: swap; src: url('/app/fonts/Kalam-700.woff2') format('woff2'); }
+
+html[data-theme="washi"] {
+  --bg: #f1e7d6;
+  --bg-elev: #f7efe1;
+  --bg-elev2: #ece0cb;
+  --fill: rgba(70, 48, 30, 0.12);
+  --fill2: rgba(70, 48, 30, 0.07);
+  --sep: rgba(50, 36, 26, 0.28);
+  --text: #241c17;
+  --text2: #5c4f45;
+  --text3: #8c7d70;
+  --accent: #b5322b;
+  --accent2: #6d55a0;
+  --green: #2f8a4c;
+  --orange: #c26f1b;
+  --red: #b5322b;
+  --blue: #2d5c8c;
+  --ink: #241c17;
+  --paper: #f1e7d6 url('/app/themes/washi/paper.jpg') 0 0 / 400px repeat;
+  --hand: 'Kalam', 'Segoe Print', 'Bradley Hand', cursive;
+  --brushfont: 'Caveat Brush', 'Kalam', cursive;
+  --frame: url('/app/themes/washi/frame.png');
+  --hatch: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='7' height='7'%3E%3Cpath d='M-1 8 8-1M-1 1 1-1M6 8 8 6' stroke='%23241c17' stroke-width='0.7' opacity='0.55'/%3E%3C/svg%3E");
+  color-scheme: light;
+}
+[data-theme="washi"] body,
+[data-theme="washi"] .app { background: var(--paper); }
+[data-theme="washi"] body { font-family: var(--hand); color: var(--ink); }
+[data-theme="washi"] .page { background: transparent; }
+
+/* ---- Hand-drawn frame, cut from the design ------------------------------ */
+[data-theme="washi"] .tile-art,
+[data-theme="washi"] .station-tile,
+[data-theme="washi"] .group,
+[data-theme="washi"] .banner,
+[data-theme="washi"] .quick-btn,
+[data-theme="washi"] .search,
+[data-theme="washi"] .mini,
+[data-theme="washi"] .tabbar,
+[data-theme="washi"] .seg,
+[data-theme="washi"] .player-art,
+[data-theme="washi"] .ls-art,
+[data-theme="washi"] .up-strip,
+[data-theme="washi"] .w-badge,
+[data-theme="washi"] .toast {
+  border: 7px solid transparent;
+  border-image: var(--frame) 16 round;
+  border-radius: 0;
+  background-clip: padding-box;
+  background-origin: padding-box;
+}
+[data-theme="washi"] .song-art,
+[data-theme="washi"] .mini-art { border: 4px solid transparent; border-image: var(--frame) 16 round; border-radius: 0; background-clip: padding-box; background-origin: padding-box; }
+
+/* ---- Sketch treatment for covers: paper grain + ink hatching ------------ */
+[data-theme="washi"] .tile-art,
+[data-theme="washi"] .song-art,
+[data-theme="washi"] .mini-art,
+[data-theme="washi"] .player-art,
+[data-theme="washi"] .ls-art { position: relative; box-shadow: none; filter: sepia(0.14) saturate(0.88) contrast(1.06); }
+[data-theme="washi"] .tile-art::after,
+[data-theme="washi"] .player-art::after,
+[data-theme="washi"] .ls-art::after,
+[data-theme="washi"] .song-art::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: var(--hatch), url('/app/themes/washi/paper.jpg') 0 0 / 300px;
+  mix-blend-mode: multiply; opacity: 0.17;
+}
+[data-theme="washi"] .song-art .eq { z-index: 1; background: rgba(36, 28, 23, 0.45); }
+
+/* ---- Home hero: the scene, brush greeting, hub badge, falling petals ----- */
+[data-theme="washi"] .w-hero { position: relative; margin: calc(-1 * var(--safe-t) - 52px) 0 8px; height: calc(var(--safe-t) + 262px); overflow: hidden; }
+[data-theme="washi"] .w-hero-art {
+  position: absolute; inset: 0 0 34px; background: url('/app/themes/washi/header.jpg') center bottom / cover no-repeat;
+  -webkit-mask-image: linear-gradient(180deg, #000 70%, transparent); mask-image: linear-gradient(180deg, #000 70%, transparent);
+  transform-origin: 50% 100%; animation: wHeroIn 1100ms var(--ease) backwards;
+}
+[data-theme="washi"] .w-greet {
+  position: absolute; left: 16px; bottom: 30px; margin: 0; font: 400 clamp(30px, 9.6vw, 46px)/1 var(--brushfont); color: var(--ink); letter-spacing: 0.2px; white-space: nowrap;
+  text-shadow: 0 1px 0 rgba(241, 231, 214, 0.9), 0 0 18px rgba(241, 231, 214, 0.95);
+  animation: wInkIn 900ms var(--ease) 150ms backwards;
+}
+[data-theme="washi"] .w-brush {
+  position: absolute; left: 30px; bottom: 12px; width: min(58vw, 240px); height: 22px; background: url('/app/themes/washi/brush.png') center / 100% 100% no-repeat; display: block; z-index: 1;
+  clip-path: inset(0 0 0 0); animation: wBrush 900ms var(--ease) 650ms backwards;
+}
+[data-theme="washi"] .w-badge {
+  position: absolute; right: 12px; bottom: 28px; display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px;
+  background: rgba(247, 239, 225, 0.92); font: 700 13px var(--hand); z-index: 2; color: var(--ink); animation: wRise 600ms var(--spring) 500ms backwards;
+}
+[data-theme="washi"] .w-badge i { width: 10px; height: 10px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 0 rgba(47, 138, 76, 0.5); animation: wPulse 2.2s infinite; }
+[data-theme="washi"] .w-badge.off i { background: var(--orange); animation: none; }
+[data-theme="washi"] .w-petal { position: absolute; top: -12px; width: 10px; height: 8px; border-radius: 80% 0 80% 0; background: #f2a7b5; opacity: 0.85; pointer-events: none; animation: wFall linear infinite; }
+[data-theme="washi"] .w-petal:nth-child(3) { left: 12%; animation-duration: 9s; animation-delay: -1s; }
+[data-theme="washi"] .w-petal:nth-child(4) { left: 34%; animation-duration: 11s; animation-delay: -6s; width: 8px; height: 6px; }
+[data-theme="washi"] .w-petal:nth-child(5) { left: 58%; animation-duration: 10s; animation-delay: -3s; background: #ee93a6; }
+[data-theme="washi"] .w-petal:nth-child(6) { left: 77%; animation-duration: 12s; animation-delay: -8s; width: 7px; height: 6px; }
+[data-theme="washi"] .w-petal:nth-child(7) { left: 90%; animation-duration: 8.5s; animation-delay: -4s; }
+
+/* ---- Titles and section labels ------------------------------------------ */
+[data-theme="washi"] .large-title h1 { font: 400 40px/1.05 var(--brushfont); letter-spacing: 0.2px; position: relative; padding-bottom: 8px; }
+[data-theme="washi"] .large-title h1::after { content: ''; position: absolute; left: 6px; bottom: -2px; width: min(70%, 220px); height: 14px; background: url('/app/themes/washi/brush.png') center / 100% 100% no-repeat; animation: wBrush 800ms var(--ease) 200ms backwards; }
+[data-theme="washi"] .navbar span { font-family: var(--brushfont); font-size: 22px; font-weight: 400; }
+[data-theme="washi"] .page.scrolled .navbar { background: rgba(241, 231, 214, 0.94); border-bottom: 1.5px solid var(--ink); -webkit-backdrop-filter: none; backdrop-filter: none; }
+[data-theme="washi"] .large-title .sub, [data-theme="washi"] .group-title { font-family: var(--hand); font-weight: 700; letter-spacing: 0.6px; color: var(--text2); }
+
+[data-theme="washi"] .section-head { align-items: center; padding: 0 16px 12px; }
+[data-theme="washi"] .section-head h2 {
+  display: inline-flex; align-items: center; gap: 8px; max-width: 100%;
+  border: 8px solid transparent; border-image: url('/app/themes/washi/label.png') 18 22 round; padding: 0 8px;
+  background: rgba(247, 239, 225, 0.75); background-clip: padding-box;
+  font: italic 700 22px/1.25 var(--hand); color: var(--ink);
+}
+[data-theme="washi"] .section-head h2::after { content: ''; width: 24px; height: 26px; flex-shrink: 0; background: no-repeat center / contain; display: none; }
+[data-theme="washi"] .section[data-s="mix"] .section-head h2::after { display: block; background-image: url('/app/themes/washi/ic-note.png'); }
+[data-theme="washi"] .section[data-s="recent"] .section-head h2::before { content: ''; width: 26px; height: 26px; flex-shrink: 0; background: url('/app/themes/washi/ic-play.png') center / contain no-repeat; }
+[data-theme="washi"] .section-head h2.because { display: flex; flex-direction: column; align-items: flex-start; gap: 0; font-size: 20px; flex: 1; min-width: 0; }
+[data-theme="washi"] .section-head h2.because em { font-style: italic; color: var(--accent); display: block; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+[data-theme="washi"] .section[data-s="because"] .section-head { position: relative; padding-right: 92px; min-height: 72px; }
+[data-theme="washi"] .section[data-s="because"] .section-head::after {
+  content: ''; position: absolute; right: 16px; top: 50%; width: 70px; height: 70px; margin-top: -42px; border: 6px solid transparent; border-image: var(--frame) 16 round;
+  background: rgba(247, 239, 225, 0.8); background-clip: padding-box;
+}
+[data-theme="washi"] .section[data-s="because"] .section-head::before {
+  content: ''; position: absolute; right: 25px; top: 50%; width: 52px; height: 52px; margin-top: -33px; z-index: 1;
+  background: url('/app/themes/washi/ic-vinyl.png') center / contain no-repeat; animation: wSpin 9s linear infinite;
+}
+[data-theme="washi"] .section-head button { font: 700 16px var(--hand); color: var(--accent); }
+
+/* ---- Tiles ----------------------------------------------------------------- */
+[data-theme="washi"] .tile { flex-basis: 128px; width: 128px; }
+[data-theme="washi"] .tile-art { width: 128px; height: 128px; background-color: var(--bg-elev2); transition: transform 380ms var(--spring); }
+[data-theme="washi"] .tile:active .tile-art { transform: rotate(-1.2deg) scale(0.96); }
+[data-theme="washi"] .tile b { font: 700 16px/1.25 var(--hand); color: var(--ink); margin-top: 6px; }
+[data-theme="washi"] .tile span { font: 400 14px var(--hand); color: var(--accent); }
+[data-theme="washi"] .tile .why { color: var(--accent); }
+
+/* Recently played: wide art cards with the title written on them */
+[data-theme="washi"] .section[data-s="recent"] .tile { flex-basis: 46vw; width: 46vw; max-width: 230px; position: relative; }
+[data-theme="washi"] .section[data-s="recent"] .tile-art { width: 100%; height: auto; aspect-ratio: 16 / 9; }
+[data-theme="washi"] .section[data-s="recent"] .tile b {
+  position: absolute; left: 14px; right: 12px; bottom: 34px; margin: 0; color: #fff; font: 400 24px/1 var(--brushfont); text-transform: uppercase;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.55); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+[data-theme="washi"] .section[data-s="recent"] .tile span { position: absolute; left: 14px; right: 12px; bottom: 16px; color: #fff; font: 700 10px var(--hand); letter-spacing: 1.4px; text-transform: uppercase; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.6); }
+
+/* Mix + station cards: the design's painted skies */
+[data-theme="washi"] .station-tile { height: 118px; flex-basis: 176px; padding: 10px 12px; color: var(--ink); transition: transform 380ms var(--spring); }
+[data-theme="washi"] .station-tile:active { transform: rotate(0.8deg) scale(0.97); }
+/* cards set their colour inline, which would paint under the frame lines too */
+[data-theme="washi"] .station-tile { background-clip: padding-box !important; background-origin: padding-box !important; }
+[data-theme="washi"] .station-tile::after { background: rgba(247, 239, 225, 0.62); opacity: 1; }
+[data-theme="washi"] .station-tile:not(.mix-tile)::before { content: ''; position: absolute; inset: 0; background: var(--hatch); opacity: 0.35; pointer-events: none; }
+[data-theme="washi"] .station-tile b { font: italic 700 18px/1.15 var(--hand); color: var(--ink); }
+[data-theme="washi"] .station-tile span { font: 400 13px var(--hand); color: var(--ink); opacity: 1; }
+[data-theme="washi"] .station-tile .ic { color: var(--ink); }
+[data-theme="washi"] .mix-tile { flex-basis: 46vw; max-width: 230px; height: 128px; }
+[data-theme="washi"] .mix-tile.m0 { background: url('/app/themes/washi/mix1.jpg') center / cover !important; }
+[data-theme="washi"] .mix-tile.m1 { background: url('/app/themes/washi/mix2.jpg') center / cover !important; }
+[data-theme="washi"] .mix-tile::after { background: linear-gradient(0deg, rgba(247, 239, 225, 0.55), transparent 65%); }
+[data-theme="washi"] .station-tile .mix-kicker { top: 8px; left: 10px; padding: 1px 9px; background: #9c2d3c; color: #fff; font: 700 12px/1.6 var(--hand); letter-spacing: 1.5px; opacity: 1; border: 1.5px solid var(--ink); }
+[data-theme="washi"] .mix-tile.m1 .mix-kicker { background: #5a4a8c; }
+[data-theme="washi"] .mix-tile .ic { animation: wBeat 1.8s ease-in-out infinite; }
+
+/* ---- Lists ------------------------------------------------------------------ */
+[data-theme="washi"] .song-meta { border-bottom: 1.5px dashed var(--sep); }
+[data-theme="washi"] .song-meta b { font: 700 17px/1.2 var(--hand); }
+[data-theme="washi"] .song-meta span { font-family: var(--hand); }
+[data-theme="washi"] .song:active { background: rgba(70, 48, 30, 0.06); }
+[data-theme="washi"] .group { background-color: rgba(250, 244, 233, 0.7); margin: 0 12px; }
+[data-theme="washi"] .row { font-family: var(--hand); }
+[data-theme="washi"] .row + .row::before { background: none; border-top: 1.5px dashed var(--sep); height: 0; }
+[data-theme="washi"] .row:active { background: rgba(70, 48, 30, 0.07); }
+[data-theme="washi"] .row .ic-box { border-radius: 4px; border: 1.5px solid var(--ink); filter: saturate(0.8); }
+[data-theme="washi"] .empty b { font: 400 26px var(--brushfont); }
+[data-theme="washi"] .empty svg { color: var(--text2); }
+
+/* ---- Controls ---------------------------------------------------------------- */
+[data-theme="washi"] .btn { border-radius: 4px; font-family: var(--hand); font-weight: 700; background: var(--accent); color: #fff8ee; border: 2px solid var(--ink); box-shadow: 3px 3px 0 var(--ink); transition: transform 280ms var(--spring), box-shadow 200ms; }
+[data-theme="washi"] .btn:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
+[data-theme="washi"] .btn.gray { background: rgba(250, 244, 233, 0.9); color: var(--ink); }
+[data-theme="washi"] .btn.plain { background: none; border: 0; box-shadow: none; color: var(--accent); }
+[data-theme="washi"] .btn.danger-btn, [data-theme="washi"] .btn.danger { background: #8f2620; color: #fff8ee; }
+[data-theme="washi"] .chip { font-family: var(--hand); font-weight: 700; background: rgba(250, 244, 233, 0.8); color: var(--ink); border: 1.5px solid var(--ink); border-radius: 6px 3px 7px 4px; }
+[data-theme="washi"] .chip.on { background: var(--accent); color: #fff8ee; transform: rotate(-1deg); }
+[data-theme="washi"] .search { background-color: rgba(250, 244, 233, 0.85); color: var(--text2); }
+[data-theme="washi"] .search input { font-family: var(--hand); color: var(--ink); }
+[data-theme="washi"] .seg { background-color: rgba(250, 244, 233, 0.6); padding: 1px; }
+[data-theme="washi"] .seg button { font-family: var(--hand); font-weight: 700; font-size: 14px; color: var(--ink); }
+[data-theme="washi"] .seg button.on { color: #fff8ee; }
+[data-theme="washi"] .seg .seg-pill { background: url('/app/themes/washi/brush-solid.png') center / 100% 100% no-repeat; box-shadow: none; }
+[data-theme="washi"] .icon-btn { background: rgba(70, 48, 30, 0.08); border: 1.5px solid rgba(36, 28, 23, 0.5); }
+[data-theme="washi"] .status-dot { background: rgba(250, 244, 233, 0.9); border: 1.5px solid var(--ink); border-radius: 4px; color: var(--ink); font-family: var(--hand); }
+[data-theme="washi"] .banner { background-color: rgba(250, 244, 233, 0.85); }
+[data-theme="washi"] .quick-btn { background-color: rgba(250, 244, 233, 0.85); transition: transform 320ms var(--spring); }
+[data-theme="washi"] .quick-btn:active { transform: rotate(-0.8deg) scale(0.97); }
+[data-theme="washi"] .quick-btn b { font-family: var(--hand); font-weight: 700; }
+[data-theme="washi"] .quick-btn .q-ic { border: 1.5px solid var(--ink); border-radius: 6px; }
+
+/* ---- Tab bar: framed, divided, vermilion brush behind the active tab -------- */
+[data-theme="washi"] .tabbar { left: 6px; right: 6px; bottom: calc(var(--safe-b) * 0.4); height: calc(62px + var(--safe-b) * 0.6); background-color: rgba(247, 239, 225, 0.96); -webkit-backdrop-filter: none; backdrop-filter: none; }
+[data-theme="washi"] .tab { position: relative; color: var(--ink); font: 700 12px var(--hand); gap: 0; }
+[data-theme="washi"] .tab + .tab::before { content: ''; position: absolute; left: 0; top: 8px; bottom: 8px; border-left: 1.5px solid rgba(36, 28, 23, 0.65); transform: rotate(1.5deg); }
+[data-theme="washi"] .tab svg { width: 24px; height: 24px; }
+[data-theme="washi"] .tab span { position: relative; z-index: 0; padding: 0 10px; line-height: 20px; }
+[data-theme="washi"] .tab span::before {
+  content: ''; position: absolute; inset: -3px -8px; z-index: -1; background: url('/app/themes/washi/brush-solid.png') center / 100% 100% no-repeat;
+  clip-path: inset(0 100% 0 0); transition: clip-path 420ms var(--ease);
+}
+[data-theme="washi"] .tab.on { color: var(--accent); }
+[data-theme="washi"] .tab.on span { color: #fff8ee; }
+[data-theme="washi"] .tab.on span::before { clip-path: inset(0 0 0 0); }
+[data-theme="washi"] .page { padding-bottom: calc(var(--tabbar-h) + var(--mini-h) + 40px); }
+
+/* ---- Mini player, sheets, toast ---------------------------------------------- */
+[data-theme="washi"] .mini { background-color: rgba(247, 239, 225, 0.97); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: 0 8px 22px rgba(60, 40, 25, 0.25); bottom: calc(var(--tabbar-h) + 14px); }
+[data-theme="washi"] .mini:not(.show) { opacity: 0; }
+[data-theme="washi"] .mini { transition: transform 560ms var(--ease), opacity 300ms; }
+[data-theme="washi"] .mini-meta b { font: 700 16px var(--hand); }
+[data-theme="washi"] .mini-meta span { font-family: var(--hand); }
+[data-theme="washi"] .mini-progress { background: rgba(36, 28, 23, 0.15); }
+[data-theme="washi"] .mini-progress i { background: var(--accent); }
+[data-theme="washi"] .scrim { background: rgba(40, 28, 20, 0.35); }
+[data-theme="washi"] .sheet { background: var(--paper); border-top: 2px solid var(--ink); box-shadow: 0 -2px 0 rgba(241, 231, 214, 1), 0 -5px 0 var(--ink), 0 -16px 40px rgba(40, 28, 20, 0.25); border-radius: 10px 14px 0 0; }
+[data-theme="washi"] .sheet .grabber { background: var(--ink); opacity: 0.5; }
+[data-theme="washi"] .sheet h3 { font: 400 30px var(--brushfont); }
+[data-theme="washi"] .sheet p.sub, [data-theme="washi"] .hint, [data-theme="washi"] .msg { font-family: var(--hand); }
+[data-theme="washi"] .toast { background-color: rgba(247, 239, 225, 0.97); color: var(--ink); font-family: var(--hand); font-weight: 700; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: 0 8px 20px rgba(60, 40, 25, 0.25); }
+[data-theme="washi"] .fb-in, [data-theme="washi"] .ly-edit { background: rgba(250, 244, 233, 0.9); border: 1.5px solid var(--ink); border-radius: 4px; font-family: var(--hand); color: var(--ink); }
+
+/* ---- Full player ----------------------------------------------------------- */
+[data-theme="washi"] .player { background: var(--paper); color: var(--ink); }
+[data-theme="washi"] .player-bg { filter: blur(50px) saturate(1.2); opacity: 0.28; mix-blend-mode: multiply; }
+[data-theme="washi"] .player-art { border-width: 9px; }
+[data-theme="washi"] .player.paused .player-art { transform: scale(0.84) rotate(-1.5deg); }
+[data-theme="washi"] .player-meta b { font: 400 30px/1.1 var(--brushfont); }
+[data-theme="washi"] .player-meta span { font-family: var(--hand); color: var(--accent); }
+[data-theme="washi"] .scrub-track { background: rgba(36, 28, 23, 0.16); border-radius: 0; height: 5px; border-top: 1px solid var(--ink); border-bottom: 1px solid var(--ink); }
+[data-theme="washi"] .scrub-fill { background: var(--accent); border-radius: 0; }
+[data-theme="washi"] .scrub-times { font-family: var(--hand); color: var(--text2); }
+[data-theme="washi"] .ctrl:active { background: rgba(70, 48, 30, 0.1); }
+[data-theme="washi"] .ctrl.main { border: 2px solid var(--ink); background: rgba(247, 239, 225, 0.6); box-shadow: 3px 3px 0 var(--ink); }
+[data-theme="washi"] .player-extra .icon-btn.on { background: rgba(181, 50, 43, 0.12); }
+[data-theme="washi"] .ly { font-family: var(--hand); font-weight: 700; color: var(--ink); }
+[data-theme="washi"] .ly.on { color: var(--accent); }
+[data-theme="washi"] .lyr-head { color: var(--ink); font-family: var(--hand); }
+
+/* ---- Radio dial keeps its LCD, inside a sketch frame ------------------------ */
+[data-theme="washi"] .fm-lcd { border: 7px solid transparent; border-image: var(--frame) 16 round; border-radius: 0; }
+
+/* ---- Theme picker + ink-wipe when switching -------------------------------- */
+.theme-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 6px 0 8px; }
+.theme-card { display: flex; flex-direction: column; gap: 8px; text-align: left; border-radius: 14px; padding: 8px; background: var(--fill2); border: 2px solid transparent; transition: transform 320ms var(--spring), border-color 200ms; }
+.theme-card:active { transform: scale(0.96); }
+.theme-card.on { border-color: var(--accent); }
+.theme-card .th-prev { height: 120px; border-radius: 8px; background: center / cover no-repeat; position: relative; overflow: hidden; }
+.theme-card .th-prev.dark { background: linear-gradient(160deg, #1c1c1e, #000); }
+.theme-card .th-prev.dark::after { content: 'Aa'; position: absolute; left: 12px; bottom: 10px; color: #fff; font-weight: 800; font-size: 26px; }
+.theme-card .th-prev.washi { background-image: url('/app/themes/washi/header.jpg'); }
+.theme-card .th-prev.washi::after { content: 'Aa'; position: absolute; left: 12px; bottom: 6px; color: #241c17; font: 400 30px 'Caveat Brush', cursive; }
+.theme-card b { font-size: 15px; }
+.theme-card span { font-size: 12px; color: var(--text2); }
+.ink-wipe { position: fixed; inset: 0; z-index: 200; pointer-events: none; background: #f1e7d6 url('/app/themes/washi/paper.jpg') 0 0 / 400px; clip-path: circle(0 at var(--x, 50%) var(--y, 50%)); animation: wWipe 760ms var(--ease) forwards; }
+.ink-wipe.dark { background: #000; }
+
+/* ---- Tab-to-tab transitions: pages move like paper cards -------------------- */
+[data-theme="washi"] .page.in-fwd, [data-theme="washi"] .page.in-back, [data-theme="washi"] .page-ghost { background: var(--paper); }
+[data-theme="washi"] .page.in-fwd { animation-name: wPgInFwd; box-shadow: -10px 0 24px rgba(60, 40, 25, 0.28), -1px 0 0 rgba(36, 28, 23, 0.55); }
+[data-theme="washi"] .page-ghost.out-back { animation-name: wPgOutBack; box-shadow: -10px 0 24px rgba(60, 40, 25, 0.28), -1px 0 0 rgba(36, 28, 23, 0.55); }
+[data-theme="washi"] .page.in-back { animation-name: wPgInBack; }
+[data-theme="washi"] .page-ghost.out-fwd { animation-name: wPgOutFwd; }
+@keyframes wPgInFwd { from { transform: translateX(100%) rotate(2.5deg); transform-origin: 0 100%; } to { transform: none; } }
+@keyframes wPgOutBack { from { transform: none; } to { transform: translateX(100%) rotate(2.5deg); transform-origin: 0 100%; } }
+@keyframes wPgInBack { from { transform: translateX(-24%); filter: sepia(0.35) brightness(0.86); } to { transform: none; filter: none; } }
+@keyframes wPgOutFwd { from { transform: none; filter: none; } to { transform: translateX(-24%); filter: sepia(0.35) brightness(0.86); } }
+
+/* ---- Motion ------------------------------------------------------------------ */
+[data-theme="washi"] .page.enter .section { animation: wSettle 620ms var(--spring) backwards; }
+[data-theme="washi"] .page.enter .section:nth-of-type(2) { animation-delay: 60ms; }
+[data-theme="washi"] .page.enter .section:nth-of-type(3) { animation-delay: 120ms; }
+[data-theme="washi"] .page.enter .section:nth-of-type(4) { animation-delay: 180ms; }
+[data-theme="washi"] .page.enter .section:nth-of-type(5) { animation-delay: 240ms; }
+[data-theme="washi"] .page.enter .section:nth-of-type(n+6) { animation-delay: 300ms; }
+@keyframes wSettle { from { opacity: 0; transform: translateY(14px) rotate(-0.6deg); } }
+@keyframes wHeroIn { from { opacity: 0; transform: scale(1.05); } }
+@keyframes wInkIn { from { opacity: 0; filter: blur(6px); transform: translateY(6px); } }
+@keyframes wBrush { from { clip-path: inset(0 100% 0 0); } }
+@keyframes wRise { from { opacity: 0; transform: translateY(10px) scale(0.9); } }
+@keyframes wPulse { 0% { box-shadow: 0 0 0 0 rgba(47, 138, 76, 0.5); } 100% { box-shadow: 0 0 0 9px rgba(47, 138, 76, 0); } }
+@keyframes wFall { 0% { transform: translate(0, 0) rotate(0deg); opacity: 0; } 10% { opacity: 0.85; } 100% { transform: translate(-60px, 280px) rotate(320deg); opacity: 0; } }
+@keyframes wSpin { to { transform: rotate(360deg); } }
+@keyframes wBeat { 0%, 70%, 100% { transform: scale(1); } 80% { transform: scale(1.18); } }
+@keyframes wWipe { 0% { clip-path: circle(0 at var(--x, 50%) var(--y, 50%)); opacity: 1; } 55% { clip-path: circle(150% at var(--x, 50%) var(--y, 50%)); opacity: 1; } 100% { clip-path: circle(150% at var(--x, 50%) var(--y, 50%)); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  [data-theme="washi"] .w-petal, [data-theme="washi"] .section[data-s="because"] .section-head::before, [data-theme="washi"] .mix-tile .ic { animation: none; }
+  [data-theme="washi"] .w-hero-art, [data-theme="washi"] .w-greet, [data-theme="washi"] .w-brush, [data-theme="washi"] .page.enter .section { animation: none; }
+  .ink-wipe { animation-duration: 1ms; }
+}

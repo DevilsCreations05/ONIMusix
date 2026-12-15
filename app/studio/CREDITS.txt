@@ -1,0 +1,8 @@
+ONI Studio sounds
+
+Piano: Salamander Grand Piano V3 by Alexander Holm (Yamaha C5 grand),
+licensed under Creative Commons Attribution 3.0
+(https://creativecommons.org/licenses/by/3.0/). Samples as distributed
+with Tone.js (https://github.com/Tonejs/audio).
+
+Drums: generated in the app (Web Audio synthesis), no samples.
