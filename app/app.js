@@ -7,7 +7,7 @@
 (function () {
   'use strict';
 
-  var APP_VERSION = '1.28.1';
+  var APP_VERSION = '1.29.0';
   var CHUNK = 2 * 1024 * 1024;
   var MAX_PARALLEL = 2;
   var MEDIA_CACHE = 'oni-app-media';
@@ -178,9 +178,12 @@
   // Songs live on the hub and stream from it; a song is "saved" when its
   // file is on this phone (status 'ready'). Saved songs play offline.
   function isSaved(t) { return !!t && t.status === 'ready'; }
-  function canStream(t) { return !!t && !t.removed && S.hubOnline && !!S.streamKey && !/^local-/.test(t.uid); }
+  // Hub off but its song copies are up (onibeats.in serves them): still streamable
+  function canStream(t) { return !!t && !t.removed && !/^local-/.test(t.uid) && ((S.hubOnline && !!S.streamKey) || (S.mirror && !S.offlineMode && navigator.onLine)); }
   function canPlay(t) { return isSaved(t) || canStream(t); }
-  function mediaUrl(t) { return isSaved(t) ? '/app/media/' + t.uid : '/api/v1/tracks/' + t.uid + '/file?k=' + encodeURIComponent(S.streamKey); }
+  function streamK() { return S.hubOnline ? S.streamKey : (S.streamKey || mirrorKey()); }
+  function mirrorKey() { if (!S.mirrorKey) S.mirrorKey = 'm' + Array.from(crypto.getRandomValues(new Uint8Array(16))).map(function (b) { return b.toString(16).padStart(2, '0'); }).join(''); return S.mirrorKey; }
+  function mediaUrl(t) { return isSaved(t) ? '/app/media/' + t.uid : '/api/v1/tracks/' + t.uid + '/file?k=' + encodeURIComponent(streamK()); }
   // Songs you can play right now (saved, or streamable while the hub is online)
   function readyTracks() { return Array.from(S.tracks.values()).filter(canPlay); }
   function savedTracks() { return Array.from(S.tracks.values()).filter(isSaved); }
@@ -198,7 +201,7 @@
   }
   function artUrl(t) {
     if (t && t.artReady) return '/app/art/' + t.uid + (t.artBust ? '?b=' + t.artBust : '');
-    if (t && t.hasArt && S.streamKey && !/^local-/.test(t.uid)) return '/api/v1/tracks/' + t.uid + '/art?k=' + encodeURIComponent(S.streamKey) + (t.artV ? '&v=' + t.artV : '');
+    if (t && t.hasArt && (S.streamKey || S.mirror) && !/^local-/.test(t.uid)) return '/api/v1/tracks/' + t.uid + '/art?k=' + encodeURIComponent(streamK()) + (t.artV ? '&v=' + t.artV : '');
     return defaultArt(t);
   }
   // CSS background: the cover, with the theme's sketch cover underneath in case it fails to load
@@ -1032,9 +1035,12 @@
       catch (e) {
         // laptop closed: onibeats.in answers with the owner's away message
         S.away = e.data && e.data.offline ? { title: e.data.title || '', message: e.data.message || '', backAt: e.data.backAt || null } : null;
-        setHubOnline(false); return;
+        S.mirror = !!(e.data && e.data.mirror);
+        setHubOnline(false);
+        if (S.mirror) mirrorSync();
+        return;
       }
-      S.away = null;
+      S.away = null; S.mirror = false;
       if (S.linkCode && !(await linkCheck())) { setHubOnline(false); return; }
       setHubOnline(true);
       S.hubInfo = ping.data;
@@ -1056,6 +1062,7 @@
       if (appUpdate && isNativeApp()) { quietWebUpdate(); appUpdate = false; } // the Android app updates its screens by itself
       if (!appUpdate && swWaiting && !isNativeApp()) { try { swWaiting.postMessage('skip-waiting'); } catch (e) {} swWaiting = null; }
       var m = await fetchManifest(false);
+      if (m) await dropMirrorExtras(m);
       var d = m ? diffManifest(m) : { added: [], changed: [], removed: [] };
       refreshChangedLyrics(m);
       var newBytes = d.added.reduce(function (n, t) { return n + (t.fileSize || 0); }, 0);
@@ -1066,11 +1073,138 @@
       if (!hasChanges && !DL.isPaused()) DL.enqueueAll();
       libSync({ quiet: true });
       renderTab();
+      setTimeout(function () { offerPush(false); }, 2500);
     } catch (e) {
       if (!opts.quiet) toast(e.message);
     } finally {
       checking = false;
     }
+  }
+
+  // ------------------------------------------------------------------------
+  // Hub offline: the song list and songs come from their copies on
+  // onibeats.in. A new phone saves 5 English songs by itself and is asked
+  // (once) which others to save.
+  // ------------------------------------------------------------------------
+  async function mirrorSync() {
+    if (mirrorSync.busy || !S.token || S.offlineMode) return;
+    mirrorSync.busy = true;
+    try {
+      var m = (await api('/mirror/manifest', { timeout: 20000 })).data;
+      if (!m || !m.tracks) return;
+      var fresh = !Array.from(S.tracks.values()).some(function (t) { return isHubTrack(t.uid) && !t.fromMirror; });
+      var defaults = {}; (m.defaults || []).forEach(function (u) { defaults[u] = 1; });
+      var picked = await META.get('mirrorPicked');
+      var now = Date.now(), added = 0;
+      for (var i = 0; i < m.tracks.length; i++) {
+        var inc = m.tracks[i];
+        if (S.tracks.has(inc.uid)) continue;
+        var t = Object.assign({}, inc, { progress: 0, addedAt: now - i, fav: false, plays: 0, fromMirror: true });
+        t.status = (fresh && !picked && defaults[t.uid]) || autoSave(t) ? 'pending' : 'online';
+        S.tracks.set(t.uid, t); await saveTrack(t); added++;
+      }
+      if (added) { DL.start(); renderTab(false); }
+      if (!picked) whenNoAlert(function () { mirrorPickSheet(m); });
+    } catch (e) { applog('mirror', { err: String(e && e.message).slice(0, 200) }); }
+    finally { mirrorSync.busy = false; }
+  }
+  function mirrorPickSheet(m) {
+    if (!S.mirror || $('.sheet.show')) return;
+    META.set('mirrorPicked', Date.now());
+    var list = m.tracks.map(function (x) { return S.tracks.get(x.uid); }).filter(function (t) { return t && !t.removed; });
+    var auto = list.filter(function (t) { return t.status !== 'online'; });
+    var langs = []; list.forEach(function (t) { var l = t.language || 'Other'; if (langs.indexOf(l) < 0) langs.push(l); });
+    var sel = {};
+    var sheet = openSheet('<h3>Save songs to this phone</h3><p class="sub">' +
+        (auto.length ? auto.length + ' song' + (auto.length === 1 ? ' is' : 's are') + ' already being saved for you. ' : '') +
+        'Pick any others to keep. Saved songs play without internet.</p>' +
+        '<div class="mp-list">' + langs.map(function (l) {
+          return '<div class="group-title">' + esc(l) + '</div><div class="group">' + list.filter(function (t) { return (t.language || 'Other') === l; }).map(function (t) {
+            var on = t.status !== 'online';
+            return '<button class="row tap-row mp-row' + (on ? ' on' : '') + '" data-mp="' + t.uid + '"' + (on ? ' disabled' : '') + '><span class="mp-check">' + icon('check') + '</span><span class="label">' + esc(t.title) + '<small>' + esc(t.artist || '') + (t.fileSize ? ' · ' + fmtSize(t.fileSize) : '') + (on ? ' · saving' : '') + '</small></span></button>';
+          }).join('') + '</div>';
+        }).join('') + '</div>' +
+        '<div class="mp-foot"><button class="btn block tap" id="mpGo" disabled>Pick songs to save</button><button class="btn plain block tap" id="mpLater">Not now</button></div>');
+    sheet.classList.add('tall');
+    function paint() {
+      var n = 0, b = 0; Object.keys(sel).forEach(function (u) { var t = S.tracks.get(u); if (t) { n++; b += t.fileSize || 0; } });
+      var go = $('#mpGo', sheet); go.disabled = !n; go.textContent = n ? 'Save ' + n + ' song' + (n === 1 ? '' : 's') + ' · ' + fmtSize(b) : 'Pick songs to save';
+    }
+    sheet.addEventListener('click', function (e) {
+      var r = e.target.closest('[data-mp]'); if (!r || r.disabled) return;
+      haptic(); var u = r.dataset.mp;
+      if (sel[u]) delete sel[u]; else sel[u] = 1;
+      r.classList.toggle('on', !!sel[u]); paint();
+    });
+    $('#mpLater', sheet).onclick = function () { closeSheet(); toast('You can save any song later from its menu'); };
+    $('#mpGo', sheet).onclick = async function () {
+      var n = 0;
+      for (var u in sel) { var t = S.tracks.get(u); if (t && t.status === 'online') { t.status = 'pending'; t.progress = 0; t.error = null; await saveTrack(t); n++; } }
+      closeSheet(); DL.start(); renderTab(false);
+      toast('Saving ' + n + ' song' + (n === 1 ? '' : 's') + ' to this phone');
+    };
+  }
+  // Back online: songs listed only from the copies (not saved, and not in the
+  // hub's list for this phone, e.g. outside its picks) go quietly
+  async function dropMirrorExtras(m) {
+    var on = {}; m.tracks.forEach(function (t) { on[t.uid] = 1; });
+    var gone = Array.from(S.tracks.values()).filter(function (t) { return t.fromMirror && t.status === 'online' && !on[t.uid]; });
+    for (var i = 0; i < gone.length; i++) await removeTrack(gone[i].uid);
+    if (gone.length) renderTab(false);
+  }
+
+  // ------------------------------------------------------------------------
+  // Songs added on this phone that aren't on the hub yet: offered once when
+  // the hub is online (and any time from Settings). 5 uploads a day each.
+  // ------------------------------------------------------------------------
+  function unpostedSongs() {
+    return sortedTracks().filter(function (t) {
+      if (t.source !== 'local' || t.status !== 'ready' || t.removed) return false;
+      var j = UP.find(t.uid); return !j || j.state === 'error';
+    });
+  }
+  async function offerPush(fromSettings) {
+    if (!S.hubOnline || !S.device || S.device.status !== 'approved') { if (fromSettings) toast('Connect to the hub to upload'); return; }
+    var list = unpostedSongs();
+    if (!fromSettings) {
+      var asked = (await META.get('pushAsked')) || [];
+      if (!list.some(function (t) { return asked.indexOf(t.uid) < 0; })) return;
+      await META.set('pushAsked', asked.concat(list.map(function (t) { return t.uid; }).filter(function (u) { return asked.indexOf(u) < 0; })).slice(-500));
+      return afterUpdateCheck(function () { whenNoAlert(function () { pushSheet(list); }); });
+    }
+    if (!list.length) { toast('All the songs on this phone are on the hub'); return; }
+    pushSheet(list);
+  }
+  async function pushSheet(list) {
+    if ($('.sheet.show') && !$('.sheet.show #pushGo')) { /* another sheet is up */ }
+    var q = null;
+    try { q = (await api('/hub/uploads/quota', { timeout: 10000 })).data; } catch (e) {}
+    var left = q && q.left != null ? q.left : Infinity;
+    var sel = {}, n0 = 0;
+    list.forEach(function (t) { if (n0 < left) { sel[t.uid] = 1; n0++; } });
+    var sheet = openSheet('<div class="hub-dot">Hub is online</div><h3>Upload your songs?</h3><p class="sub">' + list.length + ' song' + (list.length === 1 ? '' : 's') + ' on this phone ' + (list.length === 1 ? 'isn’t' : 'aren’t') + ' on the hub yet. Uploaded songs reach your other devices and the website.</p>' +
+      (q && q.limit ? '<div class="msg" id="pushQ">You can upload ' + q.limit + ' songs a day · <b>' + q.left + ' left today</b>' + (q.left ? '' : '. More from midnight') + '</div>' : '') +
+      '<div class="group mp-list">' + list.map(function (t) {
+        return '<button class="row tap-row mp-row' + (sel[t.uid] ? ' on' : '') + '" data-pu="' + t.uid + '"><span class="mp-check">' + icon('check') + '</span><span class="label">' + esc(t.title) + '<small>' + esc(t.artist || 'On this phone') + (t.fileSize ? ' · ' + fmtSize(t.fileSize) : '') + '</small></span></button>';
+      }).join('') + '</div>' +
+      '<div class="mp-foot"><button class="btn block tap" id="pushGo"></button><button class="btn plain block tap" id="pushLater">Not now</button></div>');
+    sheet.classList.add('tall');
+    function count() { return Object.keys(sel).length; }
+    function paint() { var n = count(), go = $('#pushGo', sheet); go.disabled = !n; go.textContent = n ? 'Upload ' + n + ' song' + (n === 1 ? '' : 's') : left === 0 ? 'Limit reached for today' : 'Pick songs to upload'; }
+    paint();
+    sheet.addEventListener('click', function (e) {
+      var r = e.target.closest('[data-pu]'); if (!r) return;
+      var u = r.dataset.pu;
+      if (!sel[u] && count() >= left) { toast(left === 0 ? 'You’ve reached today’s limit. More from midnight' : 'You can upload ' + left + ' more today'); return; }
+      haptic(); if (sel[u]) delete sel[u]; else sel[u] = 1;
+      r.classList.toggle('on', !!sel[u]); paint();
+    });
+    $('#pushLater', sheet).onclick = function () { closeSheet(); toast('You can upload them any time from Settings'); };
+    $('#pushGo', sheet).onclick = function () {
+      var n = 0;
+      list.forEach(function (t) { if (sel[t.uid]) { UP.add(t); n++; } });
+      closeSheet(); toast('Uploading ' + n + ' song' + (n === 1 ? '' : 's') + '. Library shows the progress');
+    };
   }
 
   // Connection state shown on Home and in the badges
@@ -1741,6 +1875,7 @@
         row('sync', 'var(--blue)', 'Check for new songs', '', 'check') +
         row('wave', '#bf5af2', 'Autoplay similar songs', S.autoplay ? 'On' : 'Off', 'autoplay', 'When a list ends, keep playing songs like the last one') +
         row('moon', '#5e5ce6', 'Auto-stop long listening', S.autoStopH ? 'After ' + S.autoStopH + ' h' : 'Off', 'autostop', 'Pauses music after hours of non-stop playing (e.g. if you fall asleep)') +
+        (function () { var n = unpostedSongs().length; return n ? row('upload', 'var(--blue)', 'Upload my phone songs', n + ' not on the hub', 'pushlocal', 'Songs added on this phone. You can upload 5 a day') : ''; })() +
         row('heart', 'var(--accent)', 'Sync likes & playlists', S.ops.length ? S.ops.length + ' pending' : 'Up to date', 'libsync', 'Last synced ' + ago(S.libSyncedAt) + ' · shared with the website') +
       '</div>' +
       '<div class="group-title">Sound</div><div class="group">' +
@@ -1908,6 +2043,7 @@
       else if (a === 'reconnect') { haptic(); setNet('connecting'); S.lastCheck = 0; checkHub({ quiet: true }).then(function () { if (S.net !== 'online') toast(S.net === 'none' ? 'Still no internet' : 'The hub still isn’t answering'); }); }
       else if (a === 'retry') { DL.retryErrors(); toast('Retrying'); }
       else if (a === 'check') { toast('Checking the hub…'); checkHub({ quiet: false }); }
+      else if (a === 'pushlocal') { offerPush(true); }
       else if (a === 'libsync') { if (!S.hubOnline) toast('Connect to the hub to sync'); else { toast('Syncing your library…'); libSync({ quiet: false }); } }
       else if (a === 'update') applyAppUpdate();
       else if (a === 'apkupdate') downloadApk();
@@ -6426,8 +6562,24 @@
       else if (k === 'reset') { closeSheet(); resetCover(t); }
     });
   }
+  // Without the hub: the same search, straight from the phone (both allow it)
+  async function coversDirect(q, yt) {
+    var out = [], seen = {};
+    function add(r) { if (r.full && !seen[r.full]) { seen[r.full] = 1; out.push(r); } }
+    if (yt && /^[A-Za-z0-9_-]{11}$/.test(yt)) add({ src: 'YouTube', title: 'Video picture', thumb: 'https://i.ytimg.com/vi/' + yt + '/mqdefault.jpg', full: 'https://i.ytimg.com/vi/' + yt + '/maxresdefault.jpg' });
+    async function get(u) { var c = new AbortController(), tm = setTimeout(function () { c.abort(); }, 15000); try { var r = await fetch(u, { signal: c.signal }); return r.ok ? await r.json() : null; } catch (e) { return null; } finally { clearTimeout(tm); } }
+    async function look(term) { return Promise.all([get('https://itunes.apple.com/search?media=music&entity=song&limit=20&term=' + encodeURIComponent(term)), get('https://api.deezer.com/search?limit=20&q=' + encodeURIComponent(term))]); }
+    var res = await look(q);
+    var none = function (x) { return !((x[0] && (x[0].results || []).length) || (x[1] && (x[1].data || []).length)); };
+    var words = q.split(' ');
+    if (none(res) && words.length > 3) res = await look(words.slice(0, 3).join(' '));
+    if (none(res) && !out.length && !res[0] && !res[1]) throw new Error('Couldn’t reach the cover search. Check your internet');
+    ((res[0] && res[0].results) || []).forEach(function (r) { if (r.artworkUrl100) add({ src: 'Apple Music', title: r.trackName || '', album: r.collectionName || '', thumb: r.artworkUrl100.replace('100x100bb', '300x300bb'), full: r.artworkUrl100.replace('100x100bb', '1000x1000bb') }); });
+    ((res[1] && res[1].data) || []).forEach(function (r) { var al = r.album || {}; if (al.cover_xl) add({ src: 'Deezer', title: r.title || '', album: al.title || '', thumb: al.cover_medium || al.cover_xl, full: al.cover_xl }); });
+    return out.slice(0, 36);
+  }
   function coverSearch(t) {
-    if (!S.hubOnline || S.offlineMode) { toast('Searching covers needs the hub. You can still pick one from your gallery'); return; }
+    if (S.offlineMode || !navigator.onLine) { toast('Searching covers needs the internet. You can still pick one from your gallery'); return; }
     // video words don't help find an album cover
     var NOISE = /\b(full|video|videos|song|songs|lyrical|lyrics?|official|audio|music|hd|4k|8k|1080p|720p|remastered|version|telugu|hindi|tamil|movie|film|from|ft|feat)\b/gi;
     var guess = (dupNorm(t.title).replace(NOISE, ' ') + ' ' + (normArtist(t.artist) === 'unknown' ? '' : normArtist(t.artist).replace(/\b(official|music|records|productions?|series|vevo)\b/gi, ' '))).replace(/\s+/g, ' ').trim();
@@ -6441,8 +6593,10 @@
       pick = -1; $('#cvFoot', sh).hidden = true;
       $('#cvRes', sh).innerHTML = '<div class="inst-wait"><span class="spin-sm"></span> Searching…</div>';
       try {
-        var r = await api('/hub/covers/search?q=' + encodeURIComponent(q) + (t.youtubeId ? '&yt=' + encodeURIComponent(t.youtubeId) : ''), { timeout: 20000 });
-        results = r.data.results || [];
+        if (S.hubOnline) {
+          var r = await api('/hub/covers/search?q=' + encodeURIComponent(q) + (t.youtubeId ? '&yt=' + encodeURIComponent(t.youtubeId) : ''), { timeout: 20000 });
+          results = r.data.results || [];
+        } else results = await coversDirect(q, t.youtubeId);
         if (!sh.isConnected) return;
         $('#cvRes', sh).innerHTML = results.length ? '<div class="cv-grid">' + results.map(function (x, i) {
           return '<button class="cv-item tap" data-cv="' + i + '"><span class="cv-img" style="background-image:url(\'' + esc(x.thumb).replace(/'/g, '%27') + '\')"></span><span class="cv-cap"><b>' + esc(x.album || x.title || '') + '</b><small>' + esc(x.src) + '</small></span></button>';
@@ -6460,9 +6614,11 @@
       var x = results[pick]; if (!x) return;
       var btn = this; btn.disabled = true; btn.innerHTML = '<span class="spin-sm"></span> Getting the cover…';
       try {
-        var r = await api('/hub/covers/image?u=' + encodeURIComponent(x.full), { raw: true, timeout: 25000 });
-        if (!r.ok) throw new Error('Couldn’t get that picture. Try another one');
+        var r = S.hubOnline ? await api('/hub/covers/image?u=' + encodeURIComponent(x.full), { raw: true, timeout: 25000 }) : await fetch(x.full, { cache: 'no-store' }).catch(function () { return null; });
+        if ((!r || !r.ok) && !S.hubOnline && /ytimg/.test(x.full)) r = await fetch(x.full.replace('maxresdefault', 'hqdefault')).catch(function () { return null; });
+        if (!r || !r.ok) throw new Error('Couldn’t get that picture. Try another one');
         var blob = await r.blob();
+        if (!/^image\//.test(blob.type || 'image/')) throw new Error('Couldn’t get that picture. Try another one');
         closeSheet(true);
         applyCover(t, blob);
       } catch (e) { btn.disabled = false; btn.textContent = 'Use this cover'; toast(e.message || 'Couldn’t get that picture'); }

@@ -1493,3 +1493,19 @@ a.btn { text-decoration: none; }
 .banner.net-mini span { display: inline; flex: 1; min-width: 0; color: var(--text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .net-mini-retry { width: 30px; height: 30px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--fill2); }
 .net-mini-retry svg.i { width: 16px; height: 16px; }
+
+/* Pick songs to save (hub offline) / to upload (hub online) */
+.mp-list { margin: 0 0 8px; }
+.mp-list .group { margin: 0 0 6px; }
+.mp-row .label { min-width: 0; }
+.mp-row .label, .mp-row .label small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mp-check { flex: none; width: 26px; height: 26px; border-radius: 50%; border: 2px solid rgba(235, 235, 245, 0.3); display: grid; place-items: center; margin-right: 12px; transition: background 160ms, border-color 160ms, transform 200ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+.mp-check svg { width: 15px; height: 15px; opacity: 0; stroke: #fff; transition: opacity 160ms; }
+.mp-row.on .mp-check { background: var(--accent); border-color: var(--accent); transform: scale(1.04); }
+.mp-row.on .mp-check svg { opacity: 1; }
+.mp-row[disabled] { opacity: 0.6; }
+.mp-foot { position: sticky; bottom: 0; padding: 10px 0 calc(4px + env(safe-area-inset-bottom)); background: linear-gradient(to bottom, transparent, var(--bg-elev) 30%); }
+[data-theme="washi"] .mp-foot { background: linear-gradient(to bottom, transparent, var(--paper) 30%); }
+[data-theme="washi"] .mp-check { border-color: var(--ink); }
+[data-theme="washi"] .mp-row.on .mp-check { background: var(--ink); border-color: var(--ink); }
+#pushQ { margin: 0 0 12px; }

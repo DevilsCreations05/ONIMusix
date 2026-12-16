@@ -1,7 +1,7 @@
 // ONI Music app — service worker ("the local server").
 // Serves the app shell offline, and serves downloaded songs/art from the
 // device with proper Range support (iOS Safari requires it for audio).
-const VERSION = '1.28.1';
+const VERSION = '1.29.0';
 const SHELL_CACHE = 'oni-app-shell-' + VERSION;
 const MEDIA_CACHE = 'oni-app-media';
 const SHELL = [
