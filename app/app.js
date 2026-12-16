@@ -7,7 +7,7 @@
 (function () {
   'use strict';
 
-  var APP_VERSION = '1.29.0';
+  var APP_VERSION = '1.29.1';
   var CHUNK = 2 * 1024 * 1024;
   var MAX_PARALLEL = 2;
   var MEDIA_CACHE = 'oni-app-media';
@@ -183,7 +183,9 @@
   function canPlay(t) { return isSaved(t) || canStream(t); }
   function streamK() { return S.hubOnline ? S.streamKey : (S.streamKey || mirrorKey()); }
   function mirrorKey() { if (!S.mirrorKey) S.mirrorKey = 'm' + Array.from(crypto.getRandomValues(new Uint8Array(16))).map(function (b) { return b.toString(16).padStart(2, '0'); }).join(''); return S.mirrorKey; }
-  function mediaUrl(t) { return isSaved(t) ? '/app/media/' + t.uid : '/api/v1/tracks/' + t.uid + '/file?k=' + encodeURIComponent(streamK()); }
+  // Hub off: the same song from the encrypted library (the service worker decrypts it)
+  function libPath(uid, kind) { return (!S.hubOnline && S.mirror ? '/mirror/' : '/tracks/') + uid + '/' + kind; }
+  function mediaUrl(t) { return isSaved(t) ? '/app/media/' + t.uid : '/api/v1' + libPath(t.uid, 'file') + '?k=' + encodeURIComponent(streamK()); }
   // Songs you can play right now (saved, or streamable while the hub is online)
   function readyTracks() { return Array.from(S.tracks.values()).filter(canPlay); }
   function savedTracks() { return Array.from(S.tracks.values()).filter(isSaved); }
@@ -201,7 +203,7 @@
   }
   function artUrl(t) {
     if (t && t.artReady) return '/app/art/' + t.uid + (t.artBust ? '?b=' + t.artBust : '');
-    if (t && t.hasArt && (S.streamKey || S.mirror) && !/^local-/.test(t.uid)) return '/api/v1/tracks/' + t.uid + '/art?k=' + encodeURIComponent(streamK()) + (t.artV ? '&v=' + t.artV : '');
+    if (t && t.hasArt && (S.streamKey || S.mirror) && !/^local-/.test(t.uid)) return '/api/v1' + libPath(t.uid, 'art') + '?k=' + encodeURIComponent(streamK()) + (t.artV ? '&v=' + t.artV : '');
     return defaultArt(t);
   }
   // CSS background: the cover, with the theme's sketch cover underneath in case it fails to load
@@ -867,7 +869,7 @@
 
     async function fetchRange(uid, start, end, attempt) {
       var hdr = end >= start ? { Range: 'bytes=' + start + '-' + end } : {};
-      var res = await api('/tracks/' + uid + '/file', { raw: true, timeout: 60000, headers: hdr });
+      var res = await api(libPath(uid, 'file'), { raw: true, timeout: 60000, headers: hdr });
       if (res.status === 429) { await sleep(2000 + (attempt || 0) * 1500); return fetchRange(uid, start, end, (attempt || 0) + 1); }
       if (res.status === 401) { onRevoked(); throw new ApiError('This app was removed from the hub.', 'revoked', 401); }
       if (res.status === 426) { var d426 = await res.json().catch(function () { return {}; }); onUpdateRequired(d426); throw new ApiError('Update required', 'update_required', 426); }
@@ -940,12 +942,12 @@
         // Art + lyrics are nice-to-have: failures don't fail the song
         if (t.hasArt) {
           try {
-            var ar = await api('/tracks/' + t.uid + '/art', { raw: true, timeout: 15000 });
+            var ar = await api(libPath(t.uid, 'art'), { raw: true, timeout: 15000 });
             if (ar.ok) { await cache.put('/app/art/' + t.uid, new Response(await ar.blob(), { headers: { 'Content-Type': ar.headers.get('Content-Type') || 'image/jpeg' } })); t.artReady = true; }
           } catch (e) {}
         }
         try {
-          var ly = await api('/tracks/' + t.uid + '/lyrics', { timeout: 15000 });
+          var ly = await api(libPath(t.uid, 'lyrics'), { timeout: 15000 });
           t.lyrics = ly.data; t.lyricsTried = true;
         } catch (e) {}
         t.sha256 = sha || t.sha256;
