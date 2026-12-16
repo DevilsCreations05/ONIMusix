@@ -7,7 +7,7 @@
 (function () {
   'use strict';
 
-  var APP_VERSION = '1.29.1';
+  var APP_VERSION = '1.29.2';
   var CHUNK = 2 * 1024 * 1024;
   var MAX_PARALLEL = 2;
   var MEDIA_CACHE = 'oni-app-media';
@@ -1166,9 +1166,9 @@
     });
   }
   async function offerPush(fromSettings) {
-    if (!S.hubOnline || !S.device || S.device.status !== 'approved') { if (fromSettings) toast('Connect to the hub to upload'); return; }
     var list = unpostedSongs();
     if (!fromSettings) {
+      if (!S.hubOnline || !S.device || S.device.status !== 'approved') return;
       var asked = (await META.get('pushAsked')) || [];
       if (!list.some(function (t) { return asked.indexOf(t.uid) < 0; })) return;
       await META.set('pushAsked', asked.concat(list.map(function (t) { return t.uid; }).filter(function (u) { return asked.indexOf(u) < 0; })).slice(-500));
@@ -1179,23 +1179,28 @@
   }
   async function pushSheet(list) {
     if ($('.sheet.show') && !$('.sheet.show #pushGo')) { /* another sheet is up */ }
+    // Hub offline: pick now, they upload by themselves when it's back
+    var online = S.hubOnline && S.device && S.device.status === 'approved';
     var q = null;
-    try { q = (await api('/hub/uploads/quota', { timeout: 10000 })).data; } catch (e) {}
+    if (online) { try { q = (await api('/hub/uploads/quota', { timeout: 10000 })).data; } catch (e) {} }
+    else q = { limit: 5, left: 5, offline: true };
     var left = q && q.left != null ? q.left : Infinity;
     var sel = {}, n0 = 0;
     list.forEach(function (t) { if (n0 < left) { sel[t.uid] = 1; n0++; } });
-    var sheet = openSheet('<div class="hub-dot">Hub is online</div><h3>Upload your songs?</h3><p class="sub">' + list.length + ' song' + (list.length === 1 ? '' : 's') + ' on this phone ' + (list.length === 1 ? 'isn’t' : 'aren’t') + ' on the hub yet. Uploaded songs reach your other devices and the website.</p>' +
-      (q && q.limit ? '<div class="msg" id="pushQ">You can upload ' + q.limit + ' songs a day · <b>' + q.left + ' left today</b>' + (q.left ? '' : '. More from midnight') + '</div>' : '') +
+    var sheet = openSheet((online ? '<div class="hub-dot">Hub is online</div>' : '') + '<h3>Upload your songs?</h3><p class="sub">' + list.length + ' song' + (list.length === 1 ? '' : 's') + ' on this phone ' + (list.length === 1 ? 'isn’t' : 'aren’t') + ' on the hub yet. Uploaded songs reach your other devices and the website.</p>' +
+      (q && q.offline ? '<div class="msg" id="pushQ">The hub is offline. Pick up to 5 songs (the daily limit): they upload by themselves when it’s back' + (S.linkCode ? ', once this phone is linked to your account' : '') + '.</div>'
+        : q && q.limit ? '<div class="msg" id="pushQ">You can upload ' + q.limit + ' songs a day · <b>' + q.left + ' left today</b>' + (q.left ? '' : '. More from midnight') + '</div>' : '') +
       '<div class="group mp-list">' + list.map(function (t) {
         return '<button class="row tap-row mp-row' + (sel[t.uid] ? ' on' : '') + '" data-pu="' + t.uid + '"><span class="mp-check">' + icon('check') + '</span><span class="label">' + esc(t.title) + '<small>' + esc(t.artist || 'On this phone') + (t.fileSize ? ' · ' + fmtSize(t.fileSize) : '') + '</small></span></button>';
       }).join('') + '</div>' +
       '<div class="mp-foot"><button class="btn block tap" id="pushGo"></button><button class="btn plain block tap" id="pushLater">Not now</button></div>');
     sheet.classList.add('tall');
     function count() { return Object.keys(sel).length; }
-    function paint() { var n = count(), go = $('#pushGo', sheet); go.disabled = !n; go.textContent = n ? 'Upload ' + n + ' song' + (n === 1 ? '' : 's') : left === 0 ? 'Limit reached for today' : 'Pick songs to upload'; }
+    function paint() { var n = count(), go = $('#pushGo', sheet); go.disabled = !n; go.textContent = n ? 'Upload ' + n + ' song' + (n === 1 ? '' : 's') + (online ? '' : ' when the hub is back') : left === 0 ? 'Limit reached for today' : 'Pick songs to upload'; }
     paint();
     sheet.addEventListener('click', function (e) {
       var r = e.target.closest('[data-pu]'); if (!r) return;
+      if (q && q.offline && !sel[r.dataset.pu] && count() >= left) { toast('You can upload 5 songs a day'); return; }
       var u = r.dataset.pu;
       if (!sel[u] && count() >= left) { toast(left === 0 ? 'You’ve reached today’s limit. More from midnight' : 'You can upload ' + left + ' more today'); return; }
       haptic(); if (sel[u]) delete sel[u]; else sel[u] = 1;
@@ -1205,7 +1210,7 @@
     $('#pushGo', sheet).onclick = function () {
       var n = 0;
       list.forEach(function (t) { if (sel[t.uid]) { UP.add(t); n++; } });
-      closeSheet(); toast('Uploading ' + n + ' song' + (n === 1 ? '' : 's') + '. Library shows the progress');
+      closeSheet(); toast(online ? 'Uploading ' + n + ' song' + (n === 1 ? '' : 's') + '. Library shows the progress' : n + ' song' + (n === 1 ? '' : 's') + ' will upload when the hub is back');
     };
   }
 
