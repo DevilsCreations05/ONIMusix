@@ -3,6 +3,7 @@
   "message": "The ONI server is offline right now and will be back on Friday.\nSongs you saved in the app still play without the server. Streaming, new songs and sync come back with it.",
   "backAt": "2026-12-18T10:00:00+05:30",
   "apkVersion": "1.6.6",
-  "updatedAt": "2026-12-15T12:51:46.037Z",
-  "apkUrl": "https://github.com/DevilsCreations05/ONIMusix/releases/download/apk-1.6.6/ONI-Music.apk"
+  "updatedAt": "2026-12-16T10:36:28.958Z",
+  "apkUrl": "https://github.com/DevilsCreations05/ONIMusix/releases/download/apk-1.6.6/ONI-Music.apk",
+  "libraryUrl": "https://github.com/DevilsCreations05/ONIMusix/releases/download/library/"
 }
